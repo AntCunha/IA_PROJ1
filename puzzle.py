@@ -10,6 +10,7 @@ class Puzzle:
         self.initial_state: tuple[int,...] = starter
         self.log: dict[int,str] = {}
         self.goal: tuple[int,...] = tuple(range(1,n+1))  # fully sorted array
+        self.scramble_moves: list[str] = []
 
     def rotate_left(self, currBoard: tuple[int,...]):
         return currBoard[1:] + (currBoard[0],)
@@ -27,7 +28,37 @@ class Puzzle:
     def checkEnd(self, currBoard:tuple[int,...]):
         return currBoard == self.goal or currBoard == self.goal[::-1]
     
-    def genRandom(self):
-        self.initial_state=tuple(random.sample(range(1, self.size + 1), self.size))
+    def genRandom(self, scramble_steps: int = 36):
+        """Generate a randomized but solver-friendly instance by scrambling the goal."""
+        state = self.goal
+        self.scramble_moves = []
+
+        actions = ("rotate_left", "rotate_right", "switch")
+        inverse = {
+            "rotate_left": "rotate_right",
+            "rotate_right": "rotate_left",
+            "switch": "switch",
+        }
+        last_action = None
+
+        for _ in range(max(1, scramble_steps)):
+            candidates = []
+            for action in actions:
+                if last_action is not None and inverse[last_action] == action:
+                    continue
+                candidates.append(action)
+
+            action = random.choice(candidates)
+            if action == "rotate_left":
+                state = self.rotate_left(state)
+            elif action == "rotate_right":
+                state = self.rotate_right(state)
+            else:
+                state = self.switch(state)
+
+            self.scramble_moves.append(action)
+            last_action = action
+
+        self.initial_state = state
         return
 
