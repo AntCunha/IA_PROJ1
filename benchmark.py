@@ -21,6 +21,7 @@ class RunResult:
     moves: int
     time_s: float
     peak_kib: float
+    expanded: int = -1
 
 
 DEFAULT_SIZE_LIMITS = {
@@ -84,35 +85,35 @@ def generate_random_cases(size: int, trials: int, scramble_steps: int) -> list[t
 def get_solver(name: str):
     name = name.lower()
     if name == "bfs":
-        return lambda p: bfs(p, max_nodes=120000)
+        return lambda p, expanded_ref=None: bfs(p, max_nodes=120000, expanded_ref=expanded_ref)
     if name == "dfs":
-        return lambda p: dfs(p, max_depth=90, max_nodes=120000)
+        return lambda p, expanded_ref=None: dfs(p, max_depth=90, max_nodes=120000, expanded_ref=expanded_ref)
     if name == "ids":
-        return lambda p: ids(p, max_depth=80, max_nodes=160000)
+        return lambda p, expanded_ref=None: ids(p, max_depth=80, max_nodes=160000, expanded_ref=expanded_ref)
     if name == "ucs":
-        return lambda p: ucs(p, max_nodes=180000)
+        return lambda p, expanded_ref=None: ucs(p, max_nodes=180000, expanded_ref=expanded_ref)
     if name == "greedy":
-        return lambda p: greedy_best_first(p, max_nodes=500000, max_seconds=8.0)
+        return lambda p, expanded_ref=None: greedy_best_first(p, max_nodes=500000, max_seconds=8.0, expanded_ref=expanded_ref)
     if name == "astar":
-        return lambda p: astar(p, max_nodes=500000, max_seconds=8.0, heuristic_weight=1.0)
+        return lambda p, expanded_ref=None: astar(p, max_nodes=500000, max_seconds=8.0, heuristic_weight=1.0, expanded_ref=expanded_ref)
     if name == "wastar":
-        return lambda p: weighted_astar(p, max_nodes=500000, max_seconds=8.0, heuristic_weight=2.0)
+        return lambda p, expanded_ref=None: weighted_astar(p, max_nodes=500000, max_seconds=8.0, heuristic_weight=2.0, expanded_ref=expanded_ref)
     if name == "dc":
-        return lambda p: divide_and_conquer(p, max_nodes=200000)
+        return lambda p, expanded_ref=None: divide_and_conquer(p, max_nodes=200000)
     if name == "random":
-        return lambda p: random_algorithm(p, max_steps=5000)
+        return lambda p, expanded_ref=None: random_algorithm(p, max_steps=5000)
     if name == "astar_gaps":
-        return lambda p: astar(p, max_nodes=500000, max_seconds=8.0, heuristic_weight=1.0, heuristic_fn=h_gaps)
+        return lambda p, expanded_ref=None: astar(p, max_nodes=500000, max_seconds=8.0, heuristic_weight=1.0, heuristic_fn=h_gaps, expanded_ref=expanded_ref)
     if name == "astar_miss":
-        return lambda p: astar(p, max_nodes=500000, max_seconds=8.0, heuristic_weight=1.0, heuristic_fn=h_missorted)
+        return lambda p, expanded_ref=None: astar(p, max_nodes=500000, max_seconds=8.0, heuristic_weight=1.0, heuristic_fn=h_missorted, expanded_ref=expanded_ref)
     if name == "astar_inv":
-        return lambda p: astar(p, max_nodes=500000, max_seconds=8.0, heuristic_weight=1.0, heuristic_fn=h_inversions)
+        return lambda p, expanded_ref=None: astar(p, max_nodes=500000, max_seconds=8.0, heuristic_weight=1.0, heuristic_fn=h_inversions, expanded_ref=expanded_ref)
     if name == "greedy_gaps":
-        return lambda p: greedy_best_first(p, max_nodes=500000, max_seconds=8.0, heuristic_fn=h_gaps)
+        return lambda p, expanded_ref=None: greedy_best_first(p, max_nodes=500000, max_seconds=8.0, heuristic_fn=h_gaps, expanded_ref=expanded_ref)
     if name == "greedy_miss":
-        return lambda p: greedy_best_first(p, max_nodes=500000, max_seconds=8.0, heuristic_fn=h_missorted)
+        return lambda p, expanded_ref=None: greedy_best_first(p, max_nodes=500000, max_seconds=8.0, heuristic_fn=h_missorted, expanded_ref=expanded_ref)
     if name == "greedy_inv":
-        return lambda p: greedy_best_first(p, max_nodes=500000, max_seconds=8.0, heuristic_fn=h_inversions)
+        return lambda p, expanded_ref=None: greedy_best_first(p, max_nodes=500000, max_seconds=8.0, heuristic_fn=h_inversions, expanded_ref=expanded_ref)
     raise ValueError(f"Unknown algorithm: {name}")
 
 

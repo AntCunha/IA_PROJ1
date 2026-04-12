@@ -16,11 +16,12 @@ def bfs(
     puzzle,
     max_nodes: int | None = None,
     max_seconds: float | None = None,
+    expanded_ref: list[int] | None = None,
 ) -> list[str] | None:
     """Breadth-First Search — optimal (fewest moves)."""
     root = SearchNode(state=puzzle.initial_state, parent=None, action=None, cost=0)
     t0 = perf_counter()
-
+    expanded = 0
     if puzzle.checkEnd(root.state):
         return []
 
@@ -29,20 +30,29 @@ def bfs(
 
     while frontier:
         if max_seconds is not None and perf_counter() - t0 >= max_seconds:
+            if expanded_ref is not None:
+                expanded_ref[0] = expanded
             return None
         node = frontier.popleft()
+        expanded += 1
         for child in successors(node, puzzle):
             if _is_immediate_backtrack(node.action, child.action):
                 continue
             if child.state in visited:
                 continue
             if puzzle.checkEnd(child.state):
+                if expanded_ref is not None:
+                    expanded_ref[0] = expanded
                 return reconstruct_path(child)
             visited.add(child.state)
             if max_nodes is not None and len(visited) > max_nodes:
+                if expanded_ref is not None:
+                    expanded_ref[0] = expanded
                 return None
             frontier.append(child)
 
+    if expanded_ref is not None:
+        expanded_ref[0] = expanded
     return None
 
 
@@ -51,6 +61,7 @@ def dfs(
     max_depth: int = 50,
     max_nodes: int | None = None,
     max_seconds: float | None = None,
+    expanded_ref: list[int] | None = None,
 ) -> list[str] | None:
     """Depth-First Search (depth-limited) with path-cycle check."""
     root = SearchNode(state=puzzle.initial_state, parent=None, action=None, cost=0)
@@ -58,14 +69,14 @@ def dfs(
     if puzzle.checkEnd(root.state):
         return []
 
-    expanded_ref = [0]
+    _expanded_ref = expanded_ref if expanded_ref is not None else [0]
     on_path = {root.state}
     found = _dls(
         puzzle,
         root,
         depth_limit=max_depth,
         on_path=on_path,
-        expanded_ref=expanded_ref,
+        expanded_ref=_expanded_ref,
         max_nodes=max_nodes,
         t0=perf_counter(),
         max_seconds=max_seconds,
@@ -75,7 +86,7 @@ def dfs(
     return reconstruct_path(found)
 
 
-def ucs(puzzle, max_nodes: int | None = None) -> list[str] | None:
+def ucs(puzzle, max_nodes: int | None = None, expanded_ref: list[int] | None = None) -> list[str] | None:
     """Uniform-Cost Search (optimal for unit costs)."""
     root = SearchNode(state=puzzle.initial_state, parent=None, action=None, cost=0)
 
@@ -93,10 +104,14 @@ def ucs(puzzle, max_nodes: int | None = None) -> list[str] | None:
             continue
 
         if puzzle.checkEnd(node.state):
+            if expanded_ref is not None:
+                expanded_ref[0] = expanded
             return reconstruct_path(node)
 
         expanded += 1
         if max_nodes is not None and expanded > max_nodes:
+            if expanded_ref is not None:
+                expanded_ref[0] = expanded
             return None
 
         for child in successors(node, puzzle):
@@ -108,6 +123,8 @@ def ucs(puzzle, max_nodes: int | None = None) -> list[str] | None:
             best_cost[child.state] = new_cost
             heapq.heappush(frontier, (new_cost, next(tie), child))
 
+    if expanded_ref is not None:
+        expanded_ref[0] = expanded
     return None
 
 
@@ -165,6 +182,7 @@ def ids(
     max_depth: int = 50,
     max_nodes: int | None = None,
     max_seconds: float | None = None,
+    expanded_ref: list[int] | None = None,
 ) -> list[str] | None:
     """Iterative Deepening Search (optimal in moves for unit costs)."""
     root = SearchNode(state=puzzle.initial_state, parent=None, action=None, cost=0)
@@ -172,7 +190,7 @@ def ids(
     if puzzle.checkEnd(root.state):
         return []
 
-    expanded_ref = [0]
+    _expanded_ref = expanded_ref if expanded_ref is not None else [0]
     t0 = perf_counter()
     for depth in range(max_depth + 1):
         if max_seconds is not None and perf_counter() - t0 >= max_seconds:
@@ -183,14 +201,14 @@ def ids(
             root,
             depth,
             on_path,
-            expanded_ref,
+            _expanded_ref,
             max_nodes,
             t0,
             max_seconds,
         )
         if found is not None:
             return reconstruct_path(found)
-        if max_nodes is not None and expanded_ref[0] > max_nodes:
+        if max_nodes is not None and _expanded_ref[0] > max_nodes:
             return None
 
     return None

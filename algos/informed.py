@@ -15,6 +15,7 @@ def weighted_astar(
     max_seconds: float = 3.5,
     heuristic_weight: float = 1.0,
     heuristic_fn: HeuristicFn | None = None,
+    expanded_ref: list[int] | None = None,
 ) -> list[str] | None:
     """Weighted A* with practical caps for interactive solving."""
     h_fn = heuristic_fn or combined_score
@@ -34,8 +35,12 @@ def weighted_astar(
 
     while open_heap:
         if expanded >= max_nodes:
+            if expanded_ref is not None:
+                expanded_ref[0] = expanded
             return None
         if perf_counter() - t0 >= max_seconds:
+            if expanded_ref is not None:
+                expanded_ref[0] = expanded
             return None
 
         _, _, node = heapq.heappop(open_heap)
@@ -45,6 +50,8 @@ def weighted_astar(
             continue
 
         if puzzle.checkEnd(node.state):
+            if expanded_ref is not None:
+                expanded_ref[0] = expanded
             return reconstruct_path(node)
 
         for child in successors(node, puzzle):
@@ -57,6 +64,8 @@ def weighted_astar(
             f = g + int(round(heuristic_weight * h))
             heapq.heappush(open_heap, (f, next(tie), child))
 
+    if expanded_ref is not None:
+        expanded_ref[0] = expanded
     return None
 
 
@@ -66,6 +75,7 @@ def astar(
     max_seconds: float = 3.5,
     heuristic_weight: float = 1.0,
     heuristic_fn: HeuristicFn | None = None,
+    expanded_ref: list[int] | None = None,
 ) -> list[str] | None:
     """A* wrapper (heuristic_weight=1.0 is classical A*)."""
     return weighted_astar(
@@ -74,6 +84,7 @@ def astar(
         max_seconds=max_seconds,
         heuristic_weight=heuristic_weight,
         heuristic_fn=heuristic_fn,
+        expanded_ref=expanded_ref,
     )
 
 
@@ -82,6 +93,7 @@ def greedy_best_first(
     max_nodes: int = 250000,
     max_seconds: float = 3.5,
     heuristic_fn: HeuristicFn | None = None,
+    expanded_ref: list[int] | None = None,
 ) -> list[str] | None:
     """Greedy Best-First Search ordered only by heuristic value."""
     h_fn = heuristic_fn or combined_score
@@ -101,8 +113,12 @@ def greedy_best_first(
 
     while open_heap:
         if expanded >= max_nodes:
+            if expanded_ref is not None:
+                expanded_ref[0] = expanded
             return None
         if perf_counter() - t0 >= max_seconds:
+            if expanded_ref is not None:
+                expanded_ref[0] = expanded
             return None
 
         _, _, node = heapq.heappop(open_heap)
@@ -112,6 +128,8 @@ def greedy_best_first(
         expanded += 1
 
         if puzzle.checkEnd(node.state):
+            if expanded_ref is not None:
+                expanded_ref[0] = expanded
             return reconstruct_path(node)
 
         for child in successors(node, puzzle):
@@ -120,4 +138,6 @@ def greedy_best_first(
             h = h_fn(child.state, puzzle.goal)
             heapq.heappush(open_heap, (h, next(tie), child))
 
+    if expanded_ref is not None:
+        expanded_ref[0] = expanded
     return None

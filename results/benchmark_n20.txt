@@ -1,0 +1,12 @@
+Per-case results
+case,size,algorithm,solved,moves,expanded,time_s,peak_kib
+1,20,astar,1,22,6603,0.262287,5247.88
+1,20,greedy,1,140,826,0.030846,225.41
+1,20,wastar,1,29,12877,0.473935,9613.12
+1,20,dc,1,22,0,0.304102,63956.67
+
+Summary
+astar: solved 1/1 | avg_time 0.2623s | med_time 0.2623s | avg_moves 22.00 | avg_expanded 6603 | avg_peak_mem 5247.9 KiB
+greedy: solved 1/1 | avg_time 0.0308s | med_time 0.0308s | avg_moves 140.00 | avg_expanded 826 | avg_peak_mem 225.4 KiB
+wastar: solved 1/1 | avg_time 0.4739s | med_time 0.4739s | avg_moves 29.00 | avg_expanded 12877 | avg_peak_mem 9613.1 KiB
+dc: solved 1/1 | avg_time 0.3041s | med_time 0.3041s | avg_moves 22.00 | avg_expanded 0 | avg_peak_mem 63956.7 KiB
