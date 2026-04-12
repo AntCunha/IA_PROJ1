@@ -99,17 +99,22 @@ class Button:
         self.rect  = pygame.Rect(x, y, w, h)
         self.label = label
 
-    def draw(self, surface, font):
-        color = BTN_HOVER if self.rect.collidepoint(pygame.mouse.get_pos()) else BTN_BG
-        shadow = self.rect.move(0, 2)
+    def draw(self, surface, font, y_offset: int = 0):
+        rect = self.rect.move(0, -y_offset)
+        color = BTN_HOVER if rect.collidepoint(pygame.mouse.get_pos()) else BTN_BG
+        shadow = rect.move(0, 2)
         pygame.draw.rect(surface, (8, 21, 30), shadow, border_radius=8)
-        pygame.draw.rect(surface, color, self.rect, border_radius=6)
-        pygame.draw.rect(surface, BTN_BORDER, self.rect, 1, border_radius=6)
+        pygame.draw.rect(surface, color, rect, border_radius=6)
+        pygame.draw.rect(surface, BTN_BORDER, rect, 1, border_radius=6)
         txt = font.render(self.label, True, WHITE)
-        surface.blit(txt, txt.get_rect(center=self.rect.center))
+        surface.blit(txt, txt.get_rect(center=rect.center))
 
-    def is_clicked(self, event):
-        return event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and self.rect.collidepoint(event.pos)
+    def is_clicked(self, event, y_offset: int = 0):
+        return (
+            event.type == pygame.MOUSEBUTTONDOWN
+            and event.button == 1
+            and self.rect.move(0, -y_offset).collidepoint(event.pos)
+        )
 
 
 def draw_tile(surface, val, x, y, color, font):
@@ -125,12 +130,41 @@ _bx, _bw, _bh, _gap = 18, 154, 32, 10
 _by = 86
 bfs_btn   = Button(_bx, _by,                  _bw, _bh, "BFS")
 dfs_btn   = Button(_bx, _by +   (_bh + _gap), _bw, _bh, "DFS")
-astar_btn = Button(_bx, _by + 2*(_bh + _gap), _bw, _bh, "A*")
-dc_btn    = Button(_bx, _by + 3*(_bh + _gap), _bw, _bh, "D&C")
-reset_btn = Button(_bx, _by + 4*(_bh + _gap), _bw, _bh, "Reset")
-new_btn   = Button(_bx, _by + 5*(_bh + _gap), _bw, _bh, "New Game")
-fast_btn  = Button(_bx, _by + 6*(_bh + _gap), _bw, _bh, "Fastest")
-hint_btn  = Button(_bx, _by + 7*(_bh + _gap), _bw, _bh, "Hint")
+ids_btn   = Button(_bx, _by + 2*(_bh + _gap), _bw, _bh, "IDS")
+ucs_btn   = Button(_bx, _by + 3*(_bh + _gap), _bw, _bh, "UCS")
+greedy_btn = Button(_bx, _by + 4*(_bh + _gap), _bw, _bh, "Greedy")
+astar_btn = Button(_bx, _by + 5*(_bh + _gap), _bw, _bh, "A*")
+wastar_btn = Button(_bx, _by + 6*(_bh + _gap), _bw, _bh, "W-A*")
+dc_btn    = Button(_bx, _by + 7*(_bh + _gap), _bw, _bh, "D&C")
+fast_btn  = Button(_bx, _by + 8*(_bh + _gap), _bw, _bh, "Fastest")
+hint_btn  = Button(_bx, _by + 9*(_bh + _gap), _bw, _bh, "Hint")
+new_btn   = Button(_bx, _by + 10*(_bh + _gap), _bw, _bh, "New Game")
+reset_btn = Button(_bx, _by + 11*(_bh + _gap), _bw, _bh, "Reset")
+size_minus_btn = Button(_bx, _by + 12*(_bh + _gap), 72, _bh, "Size -")
+size_plus_btn  = Button(_bx + 82, _by + 12*(_bh + _gap), 72, _bh, "Size +")
+
+ALGO_BUTTONS = [
+    bfs_btn,
+    dfs_btn,
+    ids_btn,
+    ucs_btn,
+    greedy_btn,
+    astar_btn,
+    wastar_btn,
+    dc_btn,
+    fast_btn,
+    hint_btn,
+    new_btn,
+    reset_btn,
+    size_minus_btn,
+    size_plus_btn,
+]
+
+
+def algo_scroll_max() -> int:
+    visible_bottom = WIN_H - 18
+    content_bottom = ALGO_BUTTONS[-1].rect.bottom + 18
+    return max(0, content_bottom - visible_bottom)
 
 
 def _draw_vertical_gradient(surface, top_color, bottom_color):
@@ -143,7 +177,18 @@ def _draw_vertical_gradient(surface, top_color, bottom_color):
         pygame.draw.line(surface, (r, g, b), (0, y), (width, y))
 
 
-def draw(surface, state, puzzle, font, font_small, status_text="", hint_text=""):
+def draw(
+    surface,
+    state,
+    puzzle,
+    font,
+    font_small,
+    status_text="",
+    hint_text="",
+    current_size: int | None = None,
+    recommended_max_size: int | None = None,
+    algo_scroll: int = 0,
+):
     _draw_vertical_gradient(surface, BG_TOP, BG_BOTTOM)
     n, k = puzzle.size, SWITCH_SIZE
     left_x = BOARD_CX - TRACK_STRAIGHT_W // 2
@@ -163,14 +208,26 @@ def draw(surface, state, puzzle, font, font_small, status_text="", hint_text="")
     surface.blit(font.render("Top Spin", True, WHITE), (18, 14))
     surface.blit(font_small.render("Solvers", True, GREY), (18, 60))
 
-    bfs_btn.draw(surface, font_small)
-    dfs_btn.draw(surface, font_small)
-    astar_btn.draw(surface, font_small)
-    dc_btn.draw(surface, font_small)
-    reset_btn.draw(surface, font_small)
-    new_btn.draw(surface, font_small)
-    fast_btn.draw(surface, font_small)
-    hint_btn.draw(surface, font_small)
+    bfs_btn.draw(surface, font_small, algo_scroll)
+    dfs_btn.draw(surface, font_small, algo_scroll)
+    ids_btn.draw(surface, font_small, algo_scroll)
+    ucs_btn.draw(surface, font_small, algo_scroll)
+    greedy_btn.draw(surface, font_small, algo_scroll)
+    astar_btn.draw(surface, font_small, algo_scroll)
+    wastar_btn.draw(surface, font_small, algo_scroll)
+    dc_btn.draw(surface, font_small, algo_scroll)
+    fast_btn.draw(surface, font_small, algo_scroll)
+    hint_btn.draw(surface, font_small, algo_scroll)
+    new_btn.draw(surface, font_small, algo_scroll)
+    reset_btn.draw(surface, font_small, algo_scroll)
+    size_minus_btn.draw(surface, font_small, algo_scroll)
+    size_plus_btn.draw(surface, font_small, algo_scroll)
+
+    if current_size is not None:
+        size_msg = f"Size: {current_size}"
+        if recommended_max_size is not None:
+            size_msg += f" (max rec. {recommended_max_size})"
+        surface.blit(font_small.render(size_msg, True, GREY), (18, WIN_H - 36))
 
     # Stadium track outline: top/bottom straights + side curves.
     outer_r = curve_r + TILE_H // 2 + 8
@@ -223,7 +280,9 @@ def draw(surface, state, puzzle, font, font_small, status_text="", hint_text="")
         draw_tile(surface, state[i], x, y, TILE_SWITCH if i < k else TILE, font)
 
     hint = font_small.render("LEFT/RIGHT rotate    SPACE switch", True, GREY)
-    surface.blit(hint, hint.get_rect(center=(BOARD_CX, WIN_H - 30)))
+    surface.blit(hint, hint.get_rect(center=(BOARD_CX, WIN_H - 40)))
+    size_hint = font_small.render("1..5 = quick new size (10,20,30,40,50)", True, GREY)
+    surface.blit(size_hint, size_hint.get_rect(center=(BOARD_CX, WIN_H - 20)))
 
     if status_text:
         status = font_small.render(status_text, True, STATUS_OK)

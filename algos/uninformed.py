@@ -1,4 +1,7 @@
 from collections import deque
+import heapq
+from itertools import count
+from time import perf_counter
 from algos.base import SearchNode, reconstruct_path, successors
 
 
@@ -9,9 +12,14 @@ def _is_immediate_backtrack(parent_action: str | None, child_action: str | None)
     )
 
 
-def bfs(puzzle, max_nodes: int | None = None) -> list[str] | None:
+def bfs(
+    puzzle,
+    max_nodes: int | None = None,
+    max_seconds: float | None = None,
+) -> list[str] | None:
     """Breadth-First Search — optimal (fewest moves)."""
     root = SearchNode(state=puzzle.initial_state, parent=None, action=None, cost=0)
+    t0 = perf_counter()
 
     if puzzle.checkEnd(root.state):
         return []
@@ -20,6 +28,8 @@ def bfs(puzzle, max_nodes: int | None = None) -> list[str] | None:
     visited  = {root.state}
 
     while frontier:
+        if max_seconds is not None and perf_counter() - t0 >= max_seconds:
+            return None
         node = frontier.popleft()
         for child in successors(node, puzzle):
             # Pruning: skip trivial back-and-forth left/right moves.
@@ -41,28 +51,148 @@ def dfs(
     puzzle,
     max_depth: int = 50,
     max_nodes: int | None = None,
+    max_seconds: float | None = None,
 ) -> list[str] | None:
-    """Depth-First Search — not optimal, depth-limited to avoid infinite loops."""
+    """Depth-First Search (depth-limited) with path-cycle check."""
     root = SearchNode(state=puzzle.initial_state, parent=None, action=None, cost=0)
 
-    stack   = [root]
-    visited = {root.state}
+    if puzzle.checkEnd(root.state):
+        return []
 
-    while stack:
-        node = stack.pop()
+    expanded_ref = [0]
+    on_path = {root.state}
+    found = _dls(
+        puzzle,
+        root,
+        depth_limit=max_depth,
+        on_path=on_path,
+        expanded_ref=expanded_ref,
+        max_nodes=max_nodes,
+        t0=perf_counter(),
+        max_seconds=max_seconds,
+    )
+    if found is None:
+        return None
+    return reconstruct_path(found)
+
+
+def ucs(puzzle, max_nodes: int | None = None) -> list[str] | None:
+    """Uniform-Cost Search (optimal for unit costs)."""
+    root = SearchNode(state=puzzle.initial_state, parent=None, action=None, cost=0)
+
+    if puzzle.checkEnd(root.state):
+        return []
+
+    tie = count()
+    frontier: list[tuple[int, int, SearchNode]] = [(0, next(tie), root)]
+    best_cost: dict[tuple[int, ...], int] = {root.state: 0}
+    expanded = 0
+
+    while frontier:
+        g, _, node = heapq.heappop(frontier)
+        if g > best_cost.get(node.state, float("inf")):
+            continue
+
         if puzzle.checkEnd(node.state):
             return reconstruct_path(node)
-        if node.cost >= max_depth:
-            continue
+
+        expanded += 1
+        if max_nodes is not None and expanded > max_nodes:
+            return None
+
         for child in successors(node, puzzle):
-            # Pruning: skip trivial back-and-forth left/right moves.
             if _is_immediate_backtrack(node.action, child.action):
                 continue
-            if child.state not in visited:
-                visited.add(child.state)
-                if max_nodes is not None and len(visited) > max_nodes:
-                    return None
-                stack.append(child)
+            new_cost = child.cost
+            if new_cost >= best_cost.get(child.state, float("inf")):
+                continue
+            best_cost[child.state] = new_cost
+            heapq.heappush(frontier, (new_cost, next(tie), child))
+
+    return None
+
+
+def _dls(
+    puzzle,
+    node: SearchNode,
+    depth_limit: int,
+    on_path: set[tuple[int, ...]],
+    expanded_ref: list[int],
+    max_nodes: int | None,
+    t0: float,
+    max_seconds: float | None,
+) -> SearchNode | None:
+    if max_seconds is not None and perf_counter() - t0 >= max_seconds:
+        return None
+
+    if puzzle.checkEnd(node.state):
+        return node
+
+    if node.cost >= depth_limit:
+        return None
+
+    for child in successors(node, puzzle):
+        if _is_immediate_backtrack(node.action, child.action):
+            continue
+        if child.state in on_path:
+            continue
+
+        expanded_ref[0] += 1
+        if max_nodes is not None and expanded_ref[0] > max_nodes:
+            return None
+
+        on_path.add(child.state)
+        found = _dls(
+            puzzle,
+            child,
+            depth_limit,
+            on_path,
+            expanded_ref,
+            max_nodes,
+            t0,
+            max_seconds,
+        )
+        if found is None and max_seconds is not None and perf_counter() - t0 >= max_seconds:
+            return None
+        on_path.remove(child.state)
+        if found is not None:
+            return found
+
+    return None
+
+
+def ids(
+    puzzle,
+    max_depth: int = 50,
+    max_nodes: int | None = None,
+    max_seconds: float | None = None,
+) -> list[str] | None:
+    """Iterative Deepening Search (optimal in moves for unit costs)."""
+    root = SearchNode(state=puzzle.initial_state, parent=None, action=None, cost=0)
+
+    if puzzle.checkEnd(root.state):
+        return []
+
+    expanded_ref = [0]
+    t0 = perf_counter()
+    for depth in range(max_depth + 1):
+        if max_seconds is not None and perf_counter() - t0 >= max_seconds:
+            return None
+        on_path = {root.state}
+        found = _dls(
+            puzzle,
+            root,
+            depth,
+            on_path,
+            expanded_ref,
+            max_nodes,
+            t0,
+            max_seconds,
+        )
+        if found is not None:
+            return reconstruct_path(found)
+        if max_nodes is not None and expanded_ref[0] > max_nodes:
+            return None
 
     return None
 

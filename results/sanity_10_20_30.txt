@@ -1,0 +1,32 @@
+Per-case results
+case,size,algorithm,solved,moves,time_s,peak_kib
+1,10,bfs,0,-1,2.040628,36337.38
+1,10,dfs,0,-1,2.566691,112.69
+1,10,ids,0,-1,1.518290,9.44
+1,10,ucs,0,-1,8.183068,108034.86
+1,10,greedy,1,128,0.433279,1195.92
+1,10,astar,1,23,0.181786,396.86
+1,10,wastar,1,28,0.108625,248.83
+1,10,dc,1,22,0.097866,1662.02
+1,10,random,0,-1,0.044486,43.08
+2,20,greedy,0,-1,8.262665,22017.38
+2,20,astar,1,24,0.448655,1199.48
+2,20,wastar,0,-1,8.185112,22558.98
+2,20,dc,1,24,1.692357,61035.36
+2,20,random,0,-1,0.049275,46.36
+3,30,greedy,0,-1,8.110100,14607.70
+3,30,astar,1,24,3.698632,6998.17
+3,30,wastar,1,26,4.107343,7782.25
+3,30,dc,1,24,1.914843,76661.55
+3,30,random,0,-1,0.046380,48.74
+
+Summary
+bfs: solved 0/1 | avg_time n/a | med_time n/a | avg_moves n/a | avg_peak_mem 36337.4 KiB
+dfs: solved 0/1 | avg_time n/a | med_time n/a | avg_moves n/a | avg_peak_mem 112.7 KiB
+ids: solved 0/1 | avg_time n/a | med_time n/a | avg_moves n/a | avg_peak_mem 9.4 KiB
+ucs: solved 0/1 | avg_time n/a | med_time n/a | avg_moves n/a | avg_peak_mem 108034.9 KiB
+greedy: solved 1/3 | avg_time 0.4333s | med_time 0.4333s | avg_moves 128.00 | avg_peak_mem 12607.0 KiB
+astar: solved 3/3 | avg_time 1.4430s | med_time 0.4487s | avg_moves 23.67 | avg_peak_mem 2864.8 KiB
+wastar: solved 2/3 | avg_time 2.1080s | med_time 2.1080s | avg_moves 27.00 | avg_peak_mem 10196.7 KiB
+dc: solved 3/3 | avg_time 1.2350s | med_time 1.6924s | avg_moves 23.33 | avg_peak_mem 46453.0 KiB
+random: solved 0/3 | avg_time n/a | med_time n/a | avg_moves n/a | avg_peak_mem 46.1 KiB

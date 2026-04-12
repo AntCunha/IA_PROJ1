@@ -1,0 +1,38 @@
+Per-case results
+case,size,algorithm,solved,moves,time_s,peak_kib
+1,10,bfs,1,15,0.760028,15140.47
+1,10,dfs,1,89,1.007697,15148.93
+1,10,ids,1,15,1.116585,19.31
+1,10,ucs,1,15,1.640364,34601.21
+1,10,greedy,1,92,0.211444,627.35
+1,10,astar,1,24,0.717873,2692.70
+1,10,wastar,1,30,0.184821,423.31
+1,10,dc,1,15,0.035968,803.09
+2,10,bfs,0,-1,1.624607,36088.61
+2,10,dfs,0,-1,1.193674,17946.45
+2,10,ids,0,-1,1.373975,17.57
+2,10,ucs,0,-1,6.957205,108034.86
+2,10,greedy,1,110,0.145330,322.32
+2,10,astar,1,19,0.220606,758.08
+2,10,wastar,1,37,0.584039,2285.20
+2,10,dc,1,19,0.067126,1837.08
+3,20,ucs,0,-1,7.244046,167502.68
+3,20,greedy,1,211,8.145083,25195.11
+3,20,astar,1,26,0.778726,2465.97
+3,20,wastar,1,32,4.189820,13076.53
+3,20,dc,1,24,1.519705,61036.11
+4,20,ucs,0,-1,7.109504,167609.12
+4,20,greedy,0,-1,8.182150,25108.78
+4,20,astar,1,24,1.578638,5045.35
+4,20,wastar,1,24,4.700129,14664.90
+4,20,dc,1,24,1.375760,61035.64
+
+Summary
+bfs: solved 1/2 | avg_time 0.7600s | med_time 0.7600s | avg_moves 15.00 | avg_peak_mem 25614.5 KiB
+dfs: solved 1/2 | avg_time 1.0077s | med_time 1.0077s | avg_moves 89.00 | avg_peak_mem 16547.7 KiB
+ids: solved 1/2 | avg_time 1.1166s | med_time 1.1166s | avg_moves 15.00 | avg_peak_mem 18.4 KiB
+ucs: solved 1/4 | avg_time 1.6404s | med_time 1.6404s | avg_moves 15.00 | avg_peak_mem 119437.0 KiB
+greedy: solved 3/4 | avg_time 2.8340s | med_time 0.2114s | avg_moves 137.67 | avg_peak_mem 12813.4 KiB
+astar: solved 4/4 | avg_time 0.8240s | med_time 0.7483s | avg_moves 23.25 | avg_peak_mem 2740.5 KiB
+wastar: solved 4/4 | avg_time 2.4147s | med_time 2.3869s | avg_moves 30.75 | avg_peak_mem 7612.5 KiB
+dc: solved 4/4 | avg_time 0.7496s | med_time 0.7214s | avg_moves 20.50 | avg_peak_mem 31178.0 KiB

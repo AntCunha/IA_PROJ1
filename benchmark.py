@@ -1,113 +1,247 @@
 import argparse
 import statistics
+import tracemalloc
+from dataclasses import dataclass
+from pathlib import Path
 from time import perf_counter
 
-from algos.extra import divide_and_conquer
-from algos.informed import astar
+from algos.extra import divide_and_conquer, random_algorithm
+from algos.informed import astar, greedy_best_first, weighted_astar
+from algos.uninformed import bfs, dfs, ids, ucs
 from puzzle import Puzzle
 
 
-def run_once(size: int, scramble_steps: int) -> tuple[tuple[int, ...], float, int, float, int]:
-    p = Puzzle(size, tuple(range(1, size + 1)))
-    p.genRandom(scramble_steps=scramble_steps)
-    state = p.initial_state
+@dataclass
+class RunResult:
+    case_id: int
+    size: int
+    algorithm: str
+    solved: bool
+    moves: int
+    time_s: float
+    peak_kib: float
 
-    p_astar = Puzzle(size, state)
+
+DEFAULT_SIZE_LIMITS = {
+    "bfs": 10,
+    "dfs": 10,
+    "ids": 10,
+    "ucs": 10,
+    "greedy": 30,
+    "astar": 30,
+    "wastar": 30,
+    "dc": 30,
+    "random": 30,
+}
+
+
+def parse_state_line(line: str) -> tuple[int, ...] | None:
+    stripped = line.strip()
+    if not stripped or stripped.startswith("#"):
+        return None
+
+    chunks = [x for x in stripped.replace(",", " ").split() if x]
+    if not chunks:
+        return None
+
+    values = tuple(int(x) for x in chunks)
+    n = len(values)
+    if set(values) != set(range(1, n + 1)):
+        raise ValueError(
+            f"Invalid state '{line.strip()}': values must be a permutation of 1..{n}."
+        )
+    return values
+
+
+def read_states_from_file(path: Path) -> list[tuple[int, ...]]:
+    states: list[tuple[int, ...]] = []
+    for ln in path.read_text(encoding="utf-8").splitlines():
+        parsed = parse_state_line(ln)
+        if parsed is not None:
+            states.append(parsed)
+
+    if not states:
+        raise ValueError(f"No valid states found in '{path}'.")
+    return states
+
+
+def generate_random_cases(size: int, trials: int, scramble_steps: int) -> list[tuple[int, ...]]:
+    cases: list[tuple[int, ...]] = []
+    for _ in range(trials):
+        p = Puzzle(size, tuple(range(1, size + 1)))
+        p.genRandom(scramble_steps=scramble_steps)
+        cases.append(p.initial_state)
+    return cases
+
+
+def get_solver(name: str):
+    name = name.lower()
+    if name == "bfs":
+        return lambda p: bfs(p, max_nodes=120000)
+    if name == "dfs":
+        return lambda p: dfs(p, max_depth=90, max_nodes=120000)
+    if name == "ids":
+        return lambda p: ids(p, max_depth=80, max_nodes=160000)
+    if name == "ucs":
+        return lambda p: ucs(p, max_nodes=180000)
+    if name == "greedy":
+        return lambda p: greedy_best_first(p, max_nodes=500000, max_seconds=8.0)
+    if name == "astar":
+        return lambda p: astar(p, max_nodes=500000, max_seconds=8.0, heuristic_weight=1.0)
+    if name == "wastar":
+        return lambda p: weighted_astar(p, max_nodes=500000, max_seconds=8.0, heuristic_weight=2.0)
+    if name == "dc":
+        return lambda p: divide_and_conquer(p, max_nodes=200000)
+    if name == "random":
+        return lambda p: random_algorithm(p, max_steps=5000)
+    raise ValueError(f"Unknown algorithm: {name}")
+
+
+def run_solver(size: int, state: tuple[int, ...], algorithm: str) -> RunResult:
+    p = Puzzle(size, state)
+    solver = get_solver(algorithm)
+
+    tracemalloc.start()
     t0 = perf_counter()
-    r_astar = astar(
-        p_astar,
-        max_nodes=500000,
-        max_seconds=8.0,
-        heuristic_weight=2.0,
-    )
-    ta = perf_counter() - t0
-    la = -1 if r_astar is None else len(r_astar)
+    path = solver(p)
+    elapsed = perf_counter() - t0
+    _, peak_bytes = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
 
-    p_dc = Puzzle(size, state)
-    t0 = perf_counter()
-    r_dc = divide_and_conquer(p_dc, max_nodes=200000)
-    td = perf_counter() - t0
-    ld = -1 if r_dc is None else len(r_dc)
-
-    return state, ta, la, td, ld
-
-
-def summarize(times: list[float], lengths: list[int]) -> str:
-    solved = [t for i, t in enumerate(times) if lengths[i] >= 0]
-    solved_len = [l for l in lengths if l >= 0]
-    if not solved:
-        return "solved 0 | avg_time n/a | avg_moves n/a"
-
-    avg_t = statistics.mean(solved)
-    med_t = statistics.median(solved)
-    avg_l = statistics.mean(solved_len)
-    return (
-        f"solved {len(solved)} | avg_time {avg_t:.4f}s | "
-        f"median_time {med_t:.4f}s | avg_moves {avg_l:.2f}"
+    solved = path is not None
+    return RunResult(
+        case_id=-1,
+        size=size,
+        algorithm=algorithm,
+        solved=solved,
+        moves=(-1 if path is None else len(path)),
+        time_s=elapsed,
+        peak_kib=peak_bytes / 1024.0,
     )
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Benchmark A* vs D&C for Top Spin")
-    parser.add_argument("--trials", type=int, default=10, help="Number of random trials")
-    parser.add_argument("--size", type=int, default=20, help="Puzzle size")
-    parser.add_argument("--scramble", type=int, default=24, help="Scramble steps")
+def summarize(results: list[RunResult], algorithm: str) -> str:
+    subset = [r for r in results if r.algorithm == algorithm]
+    if not subset:
+        return f"{algorithm}: no runs"
+
+    solved = [r for r in subset if r.solved]
+    solved_times = [r.time_s for r in solved]
+    solved_moves = [r.moves for r in solved]
+    all_memory = [r.peak_kib for r in subset]
+
+    base = f"{algorithm}: solved {len(solved)}/{len(subset)}"
+    if solved:
+        base += (
+            f" | avg_time {statistics.mean(solved_times):.4f}s"
+            f" | med_time {statistics.median(solved_times):.4f}s"
+            f" | avg_moves {statistics.mean(solved_moves):.2f}"
+        )
+    else:
+        base += " | avg_time n/a | med_time n/a | avg_moves n/a"
+
+    base += f" | avg_peak_mem {statistics.mean(all_memory):.1f} KiB"
+    return base
+
+
+def write_results_txt(path: Path, all_results: list[RunResult], algorithms: list[str]) -> None:
+    lines: list[str] = []
+    lines.append("Per-case results")
+    lines.append("case,size,algorithm,solved,moves,time_s,peak_kib")
+
+    for r in all_results:
+        lines.append(
+            f"{r.case_id},{r.size},{r.algorithm},{int(r.solved)},{r.moves},{r.time_s:.6f},{r.peak_kib:.2f}"
+        )
+
+    lines.append("")
+    lines.append("Summary")
+    for algo in algorithms:
+        lines.append(summarize(all_results, algo))
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def choose_algorithms(raw: str) -> list[str]:
+    if raw.strip().lower() == "all":
+        return ["bfs", "dfs", "ids", "ucs", "greedy", "astar", "wastar", "dc", "random"]
+
+    algos = [x.strip().lower() for x in raw.split(",") if x.strip()]
+    if not algos:
+        raise ValueError("No algorithms selected.")
+    for algo in algos:
+        get_solver(algo)  # validation
+    return algos
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Benchmark search algorithms for Top Spin")
+    parser.add_argument("--trials", type=int, default=8, help="Random trials per size (when not using --states-file)")
+    parser.add_argument("--sizes", type=str, default="10,20", help="Comma-separated sizes, e.g. 10,20,30")
+    parser.add_argument("--scramble", type=int, default=24, help="Scramble steps for random instances")
+    parser.add_argument("--algorithms", type=str, default="all", help="all or comma-separated list")
+    parser.add_argument("--states-file", type=str, default="", help="Text file with one state per line")
+    parser.add_argument("--out", type=str, default="results/benchmark_results.txt", help="Output txt file")
     parser.add_argument(
-        "--show-cases",
+        "--force-all-sizes",
         action="store_true",
-        help="Print per-case timing and move counts",
+        help="Disable safety size limits and run selected algorithms on every size",
     )
     args = parser.parse_args()
 
-    astar_times: list[float] = []
-    astar_moves: list[int] = []
-    dc_times: list[float] = []
-    dc_moves: list[int] = []
+    sizes = [int(x.strip()) for x in args.sizes.split(",") if x.strip()]
+    algorithms = choose_algorithms(args.algorithms)
 
-    print(
-        f"Running {args.trials} trials | size={args.size} | scramble={args.scramble}"
-    )
+    state_pool: list[tuple[int, ...]] | None = None
+    if args.states_file:
+        state_pool = read_states_from_file(Path(args.states_file))
 
-    for i in range(args.trials):
-        state, ta, la, td, ld = run_once(args.size, args.scramble)
-        astar_times.append(ta)
-        astar_moves.append(la)
-        dc_times.append(td)
-        dc_moves.append(ld)
+    all_results: list[RunResult] = []
+    case_id = 0
 
-        if args.show_cases:
-            a_msg = "no-solution" if la < 0 else f"{la} moves"
-            d_msg = "no-solution" if ld < 0 else f"{ld} moves"
-            print(
-                f"trial {i + 1:02d}: A* {ta:.4f}s ({a_msg}) | D&C {td:.4f}s ({d_msg})"
-            )
-            print(f"  state head: {state[:8]} ...")
+    print(f"Algorithms: {', '.join(algorithms)}")
+    print(f"Sizes: {sizes}")
 
-    print("\nA*  -> " + summarize(astar_times, astar_moves))
-    print("D&C -> " + summarize(dc_times, dc_moves))
+    for size in sizes:
+        if state_pool is None:
+            states = generate_random_cases(size=size, trials=args.trials, scramble_steps=args.scramble)
+        else:
+            states = [s for s in state_pool if len(s) == size]
+            if not states:
+                print(f"Skipping size={size}: no matching states in file")
+                continue
 
-    a_solved = sum(1 for x in astar_moves if x >= 0)
-    d_solved = sum(1 for x in dc_moves if x >= 0)
+        print(f"\nRunning size={size} with {len(states)} case(s)")
 
-    head_to_head = 0
-    wins_astar = 0
-    wins_dc = 0
-    ties = 0
-    for i in range(args.trials):
-        if astar_moves[i] >= 0 and dc_moves[i] >= 0:
-            head_to_head += 1
-            if abs(astar_times[i] - dc_times[i]) < 1e-9:
-                ties += 1
-            elif astar_times[i] < dc_times[i]:
-                wins_astar += 1
-            else:
-                wins_dc += 1
+        for state in states:
+            case_id += 1
+            print(f"  case {case_id:03d}")
 
-    print("\nHead-to-head (both solved):", head_to_head)
-    print("A* faster:", wins_astar)
-    print("D&C faster:", wins_dc)
-    print("Ties:", ties)
-    print("A* solved:", a_solved, "| D&C solved:", d_solved)
+            for algo in algorithms:
+                limit = DEFAULT_SIZE_LIMITS.get(algo, 50)
+                if (not args.force_all_sizes) and size > limit:
+                    print(f"    {algo:<7} skipped (size>{limit})")
+                    continue
+
+                result = run_solver(size=size, state=state, algorithm=algo)
+                result.case_id = case_id
+                all_results.append(result)
+
+                moves_msg = "-" if result.moves < 0 else str(result.moves)
+                solved_msg = "yes" if result.solved else "no"
+                print(
+                    f"    {algo:<7} solved={solved_msg} moves={moves_msg:<4} "
+                    f"time={result.time_s:.4f}s mem={result.peak_kib:.1f}KiB"
+                )
+
+    out_path = Path(args.out)
+    write_results_txt(out_path, all_results, algorithms)
+
+    print("\nSummary")
+    for algo in algorithms:
+        print("  " + summarize(all_results, algo))
+    print(f"\nSaved results to: {out_path}")
 
 
 if __name__ == "__main__":
