@@ -31,7 +31,10 @@ python benchmark.py --sizes 10,20 --trials 10 --algorithms all --out results/ben
 
 - Arrow left/right: rotate track
 - Space: switch zone inversion
-- `BFS`, `DFS`, `IDS`, `UCS`, `Greedy`, `A*`, `W-A*`, `D&C`, `Fastest`: PC solver options
+- `comb`, `gaps`, `miss`, `inv`: select heuristic used by Greedy / A\* / W-A\*
+- `BFS`, `DFS`, `IDS`, `UCS`, `Greedy`, `A*`, `W-A*`, `D&C`: PC solver options
+- `Best`: run all solvers and pick the one with fewest moves
+- `Fastest`: run all solvers and pick the one that finishes first
 - `Hint`: asks PC for next move
 - `New Game`, `Reset`: game control
 - `Size -` / `Size +` or keys `1..2`: change board size (10, 20)
@@ -56,10 +59,14 @@ Other:
 
 ## Heuristics
 
-The informed solvers combine:
-- missorted ratio
-- inversion/unbalanced ratio
-- adjacency gaps ratio
+Four heuristics are available and selectable in the UI:
+
+- `combined_score` (`comb`) — weighted blend of missorted, inversions and gaps (non-admissible, fast)
+- `h_gaps` (`gaps`) — breakpoint count lower bound, admissible
+- `h_missorted` (`miss`) — misplaced tiles lower bound, admissible
+- `h_inversions` (`inv`) — inversion count lower bound, admissible
+
+Admissible heuristics guarantee an optimal solution but expand significantly more nodes. `combined_score` is the default.
 
 ## Practical Size Policy
 
@@ -88,6 +95,12 @@ Run informed methods on larger sizes:
 
 ```bash
 python benchmark.py --sizes 20 --trials 10 --algorithms greedy,astar,wastar,dc --out results/informed_n20.txt
+```
+
+Run A* with individual heuristics for comparison:
+
+```bash
+python benchmark.py --sizes 10,20 --trials 5 --algorithms astar,astar_gaps,astar_miss,astar_inv --out results/heuristic_comparison.txt
 ```
 
 Disable automatic size skipping (not recommended):
