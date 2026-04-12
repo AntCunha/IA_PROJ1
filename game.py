@@ -11,6 +11,7 @@ import ui
 from algos.uninformed import bfs, dfs, ids, ucs
 from algos.informed import astar, greedy_best_first, weighted_astar
 from algos.extra import divide_and_conquer
+from algos.heuristics import HEURISTICS
 
 
 DEFAULT_PUZZLE_SIZE = 20
@@ -144,14 +145,16 @@ def solve_fastest(puzzle_obj, state: tuple[int, ...]) -> tuple[list[str], str]:
 
         if result is None:
             continue
-        if dt < best_time:
+        if best_solution is None or len(result) < len(best_solution) or (
+            len(result) == len(best_solution) and dt < best_time
+        ):
             best_time = dt
             best_name = name
             best_solution = result
 
     if best_solution is None:
         return [], "No solver found a path"
-    return best_solution, f"Fastest: {best_name} ({best_time:.3f}s)"
+    return best_solution, f"Best: {best_name} ({len(best_solution)} moves, {best_time:.3f}s)"
 
 
 def solve_fastest_for_state(size: int, state: tuple[int, ...]) -> tuple[list[str], str]:
@@ -236,6 +239,45 @@ def solve_fastest_for_state(size: int, state: tuple[int, ...]) -> tuple[list[str
 
         if result is None:
             continue
+        if best_solution is None or len(result) < len(best_solution) or (
+            len(result) == len(best_solution) and dt < best_time
+        ):
+            best_time = dt
+            best_name = name
+            best_solution = result
+
+    if best_solution is None:
+        return [], "No solver found a path"
+    return best_solution, f"Best: {best_name} ({len(best_solution)} moves, {best_time:.3f}s)"
+
+
+def solve_fastest_time_for_state(size: int, state: tuple[int, ...]) -> tuple[list[str], str]:
+    """Try multiple solvers and pick the one that returns first (by wall-clock time)."""
+    candidates: list[tuple[str, callable]] = [
+        ("A*",    lambda p: astar(p, max_nodes=ASTAR_MAX_NODES, max_seconds=ASTAR_MAX_SECONDS, heuristic_weight=ASTAR_WEIGHT)),
+        ("Greedy",lambda p: greedy_best_first(p, max_nodes=GREEDY_MAX_NODES, max_seconds=GREEDY_MAX_SECONDS)),
+        ("W-A*",  lambda p: weighted_astar(p, max_nodes=WASTAR_MAX_NODES, max_seconds=WASTAR_MAX_SECONDS, heuristic_weight=WASTAR_WEIGHT)),
+        ("D&C",   lambda p: divide_and_conquer(p, max_nodes=DC_MAX_NODES)),
+    ]
+    if size <= BFS_MAX_SIZE:
+        candidates.append(("BFS", lambda p: bfs(p, max_nodes=BFS_MAX_NODES, max_seconds=BFS_MAX_SECONDS)))
+    if size <= DFS_MAX_SIZE:
+        candidates.append(("DFS", lambda p: dfs(p, max_depth=DFS_MAX_DEPTH, max_nodes=DFS_MAX_NODES, max_seconds=DFS_MAX_SECONDS)))
+        candidates.append(("IDS", lambda p: ids(p, max_depth=IDS_MAX_DEPTH, max_nodes=IDS_MAX_NODES, max_seconds=IDS_MAX_SECONDS)))
+    if size <= 10:
+        candidates.append(("UCS", lambda p: ucs(p, max_nodes=UCS_MAX_NODES)))
+
+    best_name = ""
+    best_solution: list[str] | None = None
+    best_time = float("inf")
+
+    for name, solver in candidates:
+        p = puzzle.Puzzle(size, state)
+        t0 = perf_counter()
+        result = solver(p)
+        dt = perf_counter() - t0
+        if result is None:
+            continue
         if dt < best_time:
             best_time = dt
             best_name = name
@@ -243,7 +285,7 @@ def solve_fastest_for_state(size: int, state: tuple[int, ...]) -> tuple[list[str
 
     if best_solution is None:
         return [], "No solver found a path"
-    return best_solution, f"Fastest: {best_name} ({best_time:.3f}s)"
+    return best_solution, f"Fastest: {best_name} ({len(best_solution)} moves, {best_time:.3f}s)"
 
 
 def compute_hint(puzzle_obj, state: tuple[int, ...]) -> tuple[str, str]:
@@ -293,6 +335,7 @@ def main():
 
     selected_size = DEFAULT_PUZZLE_SIZE
     size_index = PUZZLE_SIZE_OPTIONS.index(selected_size)
+    active_heuristic = "combined_score"
 
     p = newPuzzle(selected_size)
     state    = p.initial_state
@@ -349,9 +392,10 @@ def main():
         status_text = f"Solving with {label}..."
 
         def worker(job_id: int):
+            expanded_ref = [0]
             tracemalloc.start()
             t0 = perf_counter()
-            raw = solver_fn()
+            raw = solver_fn(expanded_ref)
             dt = perf_counter() - t0
             _, peak_bytes = tracemalloc.get_traced_memory()
             tracemalloc.stop()
@@ -362,7 +406,7 @@ def main():
             else:
                 moves, msg = (raw or []), ""
 
-            solver_result_queue.put((job_id, label, moves, msg, dt, peak_kib))
+            solver_result_queue.put((job_id, label, moves, msg, dt, peak_kib, expanded_ref[0]))
 
         threading.Thread(target=worker, args=(current_job,), daemon=True).start()
 
@@ -420,7 +464,13 @@ def main():
                     # Size presets are intentionally capped at 10/20.
                     continue
 
-            elif ui.bfs_btn.is_clicked(event, algo_scroll):
+            else:
+                for i, btn in enumerate(ui.heuristic_btns):
+                    if btn.is_clicked(event):
+                        active_heuristic = ui.HEURISTIC_KEYS[i]
+                        status_text = f"Heuristic: {ui.HEURISTIC_LABELS[i]}"
+
+            if ui.bfs_btn.is_clicked(event, algo_scroll):
                 snapshot = state
                 size = p.size
                 if size > BFS_MAX_SIZE:
@@ -428,11 +478,7 @@ def main():
                     continue
                 start_solver(
                     "BFS",
-                    lambda: bfs(
-                        puzzle.Puzzle(size, snapshot),
-                        max_nodes=BFS_MAX_NODES,
-                        max_seconds=BFS_MAX_SECONDS,
-                    ),
+                    lambda er: bfs(puzzle.Puzzle(size, snapshot), max_nodes=BFS_MAX_NODES, max_seconds=BFS_MAX_SECONDS, expanded_ref=er),
                 )
             elif ui.ids_btn.is_clicked(event, algo_scroll):
                 snapshot = state
@@ -442,12 +488,7 @@ def main():
                     continue
                 start_solver(
                     "IDS",
-                    lambda: ids(
-                        puzzle.Puzzle(size, snapshot),
-                        max_depth=IDS_MAX_DEPTH,
-                        max_nodes=IDS_MAX_NODES,
-                        max_seconds=IDS_MAX_SECONDS,
-                    ),
+                    lambda er: ids(puzzle.Puzzle(size, snapshot), max_depth=IDS_MAX_DEPTH, max_nodes=IDS_MAX_NODES, max_seconds=IDS_MAX_SECONDS, expanded_ref=er),
                 )
             elif ui.ucs_btn.is_clicked(event, algo_scroll):
                 snapshot = state
@@ -457,7 +498,7 @@ def main():
                     continue
                 start_solver(
                     "UCS",
-                    lambda: ucs(puzzle.Puzzle(size, snapshot), max_nodes=UCS_MAX_NODES),
+                    lambda er: ucs(puzzle.Puzzle(size, snapshot), max_nodes=UCS_MAX_NODES, expanded_ref=er),
                 )
             elif ui.dfs_btn.is_clicked(event, algo_scroll):
                 snapshot = state
@@ -467,54 +508,47 @@ def main():
                     continue
                 start_solver(
                     "DFS",
-                    lambda: run_dfs_with_fallback(size, snapshot),
+                    lambda _er: run_dfs_with_fallback(size, snapshot),
                 )
             elif ui.greedy_btn.is_clicked(event, algo_scroll):
                 snapshot = state
                 size = p.size
+                h_fn = HEURISTICS[active_heuristic]
                 start_solver(
-                    "Greedy",
-                    lambda: greedy_best_first(
-                        puzzle.Puzzle(size, snapshot),
-                        max_nodes=GREEDY_MAX_NODES,
-                        max_seconds=GREEDY_MAX_SECONDS,
-                    ),
+                    f"Greedy({ui.HEURISTIC_LABELS[ui.HEURISTIC_KEYS.index(active_heuristic)]})",
+                    lambda er, h=h_fn: greedy_best_first(puzzle.Puzzle(size, snapshot), max_nodes=GREEDY_MAX_NODES, max_seconds=GREEDY_MAX_SECONDS, heuristic_fn=h, expanded_ref=er),
                 )
             elif ui.astar_btn.is_clicked(event, algo_scroll):
                 snapshot = state
                 size = p.size
+                h_fn = HEURISTICS[active_heuristic]
                 start_solver(
-                    "A*",
-                    lambda: astar(
-                        puzzle.Puzzle(size, snapshot),
-                        max_nodes=ASTAR_MAX_NODES,
-                        max_seconds=ASTAR_MAX_SECONDS,
-                        heuristic_weight=ASTAR_WEIGHT,
-                    ),
+                    f"A*({ui.HEURISTIC_LABELS[ui.HEURISTIC_KEYS.index(active_heuristic)]})",
+                    lambda er, h=h_fn: astar(puzzle.Puzzle(size, snapshot), max_nodes=ASTAR_MAX_NODES, max_seconds=ASTAR_MAX_SECONDS, heuristic_weight=ASTAR_WEIGHT, heuristic_fn=h, expanded_ref=er),
                 )
             elif ui.wastar_btn.is_clicked(event, algo_scroll):
                 snapshot = state
                 size = p.size
+                h_fn = HEURISTICS[active_heuristic]
                 start_solver(
-                    "W-A*",
-                    lambda: weighted_astar(
-                        puzzle.Puzzle(size, snapshot),
-                        max_nodes=WASTAR_MAX_NODES,
-                        max_seconds=WASTAR_MAX_SECONDS,
-                        heuristic_weight=WASTAR_WEIGHT,
-                    ),
+                    f"W-A*({ui.HEURISTIC_LABELS[ui.HEURISTIC_KEYS.index(active_heuristic)]})",
+                    lambda er, h=h_fn: weighted_astar(puzzle.Puzzle(size, snapshot), max_nodes=WASTAR_MAX_NODES, max_seconds=WASTAR_MAX_SECONDS, heuristic_weight=WASTAR_WEIGHT, heuristic_fn=h, expanded_ref=er),
                 )
             elif ui.dc_btn.is_clicked(event, algo_scroll):
                 snapshot = state
                 size = p.size
                 start_solver(
                     "D&C",
-                    lambda: divide_and_conquer(puzzle.Puzzle(size, snapshot), max_nodes=DC_MAX_NODES),
+                    lambda _er: divide_and_conquer(puzzle.Puzzle(size, snapshot), max_nodes=DC_MAX_NODES),
                 )
             elif ui.fast_btn.is_clicked(event, algo_scroll):
                 snapshot = state
                 size = p.size
-                start_solver("Fastest", lambda: solve_fastest_for_state(size, snapshot))
+                start_solver("Best", lambda: solve_fastest_for_state(size, snapshot))
+            elif ui.fastest_btn.is_clicked(event, algo_scroll):
+                snapshot = state
+                size = p.size
+                start_solver("Fastest", lambda: solve_fastest_time_for_state(size, snapshot))
             elif ui.hint_btn.is_clicked(event, algo_scroll):
                 move, source = compute_hint(p, state)
                 hint_text = f"{move} ({source})"
@@ -540,7 +574,7 @@ def main():
                 hint_text = ""
 
         while not solver_result_queue.empty():
-            job_id, label, moves, msg, elapsed, peak_kib = solver_result_queue.get()
+            job_id, label, moves, msg, elapsed, peak_kib, expanded = solver_result_queue.get()
             if job_id != solver_job_id:
                 continue
 
@@ -559,8 +593,9 @@ def main():
             if msg:
                 status_text = msg
             elif moves:
+                exp_str = f", {expanded} expanded" if expanded > 0 else ""
                 status_text = (
-                    f"{label}: {len(moves)} moves ({elapsed:.3f}s, {peak_kib:.1f} KiB)"
+                    f"{label}: {len(moves)} moves ({elapsed:.3f}s{exp_str}, {peak_kib:.1f} KiB)"
                 )
             else:
                 status_text = (
@@ -570,6 +605,10 @@ def main():
         # Animate one solution step per frame
         if solution:
             apply(solution.pop(0))
+
+        puzzle_solved = p.checkEnd(state)
+        if puzzle_solved and not solveAssist and status_text not in ("Reset",) and "Solved" not in status_text:
+            status_text = "Solved! Press New Game to play again."
 
         ui.draw(
             screen,
@@ -582,11 +621,9 @@ def main():
             current_size=selected_size,
             recommended_max_size=RECOMMENDED_MAX_SIZE,
             algo_scroll=algo_scroll,
+            active_heuristic=active_heuristic,
+            puzzle_solved=puzzle_solved,
         )
-
-        if p.checkEnd(state) and not solveAssist:
-            run = False
-            print("you won!!!!")
 
         pygame.display.flip()
         clock.tick(60)

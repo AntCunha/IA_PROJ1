@@ -6,6 +6,7 @@ from pathlib import Path
 from time import perf_counter
 
 from algos.extra import divide_and_conquer, random_algorithm
+from algos.heuristics import h_gaps, h_inversions, h_missorted
 from algos.informed import astar, greedy_best_first, weighted_astar
 from algos.uninformed import bfs, dfs, ids, ucs
 from puzzle import Puzzle
@@ -32,6 +33,12 @@ DEFAULT_SIZE_LIMITS = {
     "wastar": 20,
     "dc": 20,
     "random": 20,
+    "astar_gaps": 20,
+    "astar_miss": 20,
+    "astar_inv": 20,
+    "greedy_gaps": 20,
+    "greedy_miss": 20,
+    "greedy_inv": 20,
 }
 
 
@@ -94,16 +101,29 @@ def get_solver(name: str):
         return lambda p: divide_and_conquer(p, max_nodes=200000)
     if name == "random":
         return lambda p: random_algorithm(p, max_steps=5000)
+    if name == "astar_gaps":
+        return lambda p: astar(p, max_nodes=500000, max_seconds=8.0, heuristic_weight=1.0, heuristic_fn=h_gaps)
+    if name == "astar_miss":
+        return lambda p: astar(p, max_nodes=500000, max_seconds=8.0, heuristic_weight=1.0, heuristic_fn=h_missorted)
+    if name == "astar_inv":
+        return lambda p: astar(p, max_nodes=500000, max_seconds=8.0, heuristic_weight=1.0, heuristic_fn=h_inversions)
+    if name == "greedy_gaps":
+        return lambda p: greedy_best_first(p, max_nodes=500000, max_seconds=8.0, heuristic_fn=h_gaps)
+    if name == "greedy_miss":
+        return lambda p: greedy_best_first(p, max_nodes=500000, max_seconds=8.0, heuristic_fn=h_missorted)
+    if name == "greedy_inv":
+        return lambda p: greedy_best_first(p, max_nodes=500000, max_seconds=8.0, heuristic_fn=h_inversions)
     raise ValueError(f"Unknown algorithm: {name}")
 
 
 def run_solver(size: int, state: tuple[int, ...], algorithm: str) -> RunResult:
     p = Puzzle(size, state)
     solver = get_solver(algorithm)
+    expanded_ref = [0]
 
     tracemalloc.start()
     t0 = perf_counter()
-    path = solver(p)
+    path = solver(p, expanded_ref=expanded_ref)
     elapsed = perf_counter() - t0
     _, peak_bytes = tracemalloc.get_traced_memory()
     tracemalloc.stop()
@@ -117,6 +137,7 @@ def run_solver(size: int, state: tuple[int, ...], algorithm: str) -> RunResult:
         moves=(-1 if path is None else len(path)),
         time_s=elapsed,
         peak_kib=peak_bytes / 1024.0,
+        expanded=expanded_ref[0],
     )
 
 
@@ -131,14 +152,17 @@ def summarize(results: list[RunResult], algorithm: str) -> str:
     all_memory = [r.peak_kib for r in subset]
 
     base = f"{algorithm}: solved {len(solved)}/{len(subset)}"
+    solved_expanded = [r.expanded for r in solved if r.expanded >= 0]
     if solved:
         base += (
             f" | avg_time {statistics.mean(solved_times):.4f}s"
             f" | med_time {statistics.median(solved_times):.4f}s"
             f" | avg_moves {statistics.mean(solved_moves):.2f}"
         )
+        if solved_expanded:
+            base += f" | avg_expanded {statistics.mean(solved_expanded):.0f}"
     else:
-        base += " | avg_time n/a | med_time n/a | avg_moves n/a"
+        base += " | avg_time n/a | med_time n/a | avg_moves n/a | avg_expanded n/a"
 
     base += f" | avg_peak_mem {statistics.mean(all_memory):.1f} KiB"
     return base
@@ -147,11 +171,11 @@ def summarize(results: list[RunResult], algorithm: str) -> str:
 def write_results_txt(path: Path, all_results: list[RunResult], algorithms: list[str]) -> None:
     lines: list[str] = []
     lines.append("Per-case results")
-    lines.append("case,size,algorithm,solved,moves,time_s,peak_kib")
+    lines.append("case,size,algorithm,solved,moves,expanded,time_s,peak_kib")
 
     for r in all_results:
         lines.append(
-            f"{r.case_id},{r.size},{r.algorithm},{int(r.solved)},{r.moves},{r.time_s:.6f},{r.peak_kib:.2f}"
+            f"{r.case_id},{r.size},{r.algorithm},{int(r.solved)},{r.moves},{r.expanded},{r.time_s:.6f},{r.peak_kib:.2f}"
         )
 
     lines.append("")
@@ -165,7 +189,12 @@ def write_results_txt(path: Path, all_results: list[RunResult], algorithms: list
 
 def choose_algorithms(raw: str) -> list[str]:
     if raw.strip().lower() == "all":
-        return ["bfs", "dfs", "ids", "ucs", "greedy", "astar", "wastar", "dc", "random"]
+        return [
+            "bfs", "dfs", "ids", "ucs",
+            "greedy", "astar", "wastar", "dc", "random",
+            "astar_gaps", "astar_miss", "astar_inv",
+            "greedy_gaps", "greedy_miss", "greedy_inv",
+        ]
 
     algos = [x.strip().lower() for x in raw.split(",") if x.strip()]
     if not algos:

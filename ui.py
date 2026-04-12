@@ -13,19 +13,21 @@ GREY        = (147, 175, 192)
 BTN_BG      = (27, 66, 91)
 BTN_HOVER   = (39, 96, 131)
 BTN_BORDER  = (117, 178, 208)
+BTN_ACTIVE  = (14, 130, 120)
+BTN_ACTIVE_BORDER = (80, 220, 200)
 TRACK_EDGE  = (95, 152, 184)
 STATUS_OK   = (191, 242, 196)
 
-TILE_W, TILE_H = 42, 42
-LEFT_W         = 190
-BOARD_W        = 760
-LOG_W          = 210
-WIN_W, WIN_H   = LEFT_W + BOARD_W + LOG_W, 600
-BOARD_CX       = LEFT_W + BOARD_W // 2  # horizontal center of the board
+TILE_W, TILE_H = 46, 46
+LEFT_W         = 200
+BOARD_W        = 820
+LOG_W          = 220
+WIN_W, WIN_H   = LEFT_W + BOARD_W + LOG_W, 740
+BOARD_CX       = LEFT_W + BOARD_W // 2
 BOARD_CY       = WIN_H // 2 + 10
-TRACK_STRAIGHT_W = 340
-TRACK_TOP_Y      = BOARD_CY - 140
-TRACK_BOTTOM_Y   = BOARD_CY + 140
+TRACK_STRAIGHT_W = 380
+TRACK_TOP_Y      = BOARD_CY - 170
+TRACK_BOTTOM_Y   = BOARD_CY + 170
 SWITCH_LINE_DY   = -9
 SWITCH_LABEL_DY  = -26
 
@@ -99,13 +101,18 @@ class Button:
         self.rect  = pygame.Rect(x, y, w, h)
         self.label = label
 
-    def draw(self, surface, font, y_offset: int = 0):
+    def draw(self, surface, font, y_offset: int = 0, active: bool = False):
         rect = self.rect.move(0, -y_offset)
-        color = BTN_HOVER if rect.collidepoint(pygame.mouse.get_pos()) else BTN_BG
+        if active:
+            color = BTN_ACTIVE
+            border = BTN_ACTIVE_BORDER
+        else:
+            color = BTN_HOVER if rect.collidepoint(pygame.mouse.get_pos()) else BTN_BG
+            border = BTN_BORDER
         shadow = rect.move(0, 2)
         pygame.draw.rect(surface, (8, 21, 30), shadow, border_radius=8)
         pygame.draw.rect(surface, color, rect, border_radius=6)
-        pygame.draw.rect(surface, BTN_BORDER, rect, 1, border_radius=6)
+        pygame.draw.rect(surface, border, rect, 1, border_radius=6)
         txt = font.render(self.label, True, WHITE)
         surface.blit(txt, txt.get_rect(center=rect.center))
 
@@ -125,9 +132,18 @@ def draw_tile(surface, val, x, y, color, font):
     surface.blit(txt, txt.get_rect(center=rect.center))
 
 
+# Heuristic selector — fixed row, not scrollable
+HEURISTIC_KEYS = ["combined_score", "h_gaps", "h_missorted", "h_inversions"]
+HEURISTIC_LABELS = ["comb", "gaps", "miss", "inv"]
+_hx, _hy, _hw, _hh, _hgap = 18, 56, 30, 24, 4
+heuristic_btns = [
+    Button(_hx + i * (_hw + _hgap), _hy, _hw, _hh, HEURISTIC_LABELS[i])
+    for i in range(len(HEURISTIC_KEYS))
+]
+
 # Left panel buttons (algorithms)
-_bx, _bw, _bh, _gap = 18, 154, 32, 10
-_by = 86
+_bx, _bw, _bh, _gap = 18, 164, 32, 10
+_by = 124
 bfs_btn   = Button(_bx, _by,                  _bw, _bh, "BFS")
 dfs_btn   = Button(_bx, _by +   (_bh + _gap), _bw, _bh, "DFS")
 ids_btn   = Button(_bx, _by + 2*(_bh + _gap), _bw, _bh, "IDS")
@@ -136,7 +152,8 @@ greedy_btn = Button(_bx, _by + 4*(_bh + _gap), _bw, _bh, "Greedy")
 astar_btn = Button(_bx, _by + 5*(_bh + _gap), _bw, _bh, "A*")
 wastar_btn = Button(_bx, _by + 6*(_bh + _gap), _bw, _bh, "W-A*")
 dc_btn    = Button(_bx, _by + 7*(_bh + _gap), _bw, _bh, "D&C")
-fast_btn  = Button(_bx, _by + 8*(_bh + _gap), _bw, _bh, "Fastest")
+fast_btn  = Button(_bx,      _by + 8*(_bh + _gap), 78, _bh, "Best")
+fastest_btn = Button(_bx + 86, _by + 8*(_bh + _gap), 78, _bh, "Fastest")
 hint_btn  = Button(_bx, _by + 9*(_bh + _gap), _bw, _bh, "Hint")
 new_btn   = Button(_bx, _by + 10*(_bh + _gap), _bw, _bh, "New Game")
 reset_btn = Button(_bx, _by + 11*(_bh + _gap), _bw, _bh, "Reset")
@@ -153,6 +170,7 @@ ALGO_BUTTONS = [
     wastar_btn,
     dc_btn,
     fast_btn,
+    fastest_btn,
     hint_btn,
     new_btn,
     reset_btn,
@@ -188,6 +206,8 @@ def draw(
     current_size: int | None = None,
     recommended_max_size: int | None = None,
     algo_scroll: int = 0,
+    active_heuristic: str = "combined_score",
+    puzzle_solved: bool = False,
 ):
     _draw_vertical_gradient(surface, BG_TOP, BG_BOTTOM)
     n, k = puzzle.size, SWITCH_SIZE
@@ -205,8 +225,12 @@ def draw(
     pygame.draw.line(surface, GREY, (LEFT_W, 0), (LEFT_W, WIN_H), 1)
     pygame.draw.line(surface, GREY, (LEFT_W + BOARD_W, 0), (LEFT_W + BOARD_W, WIN_H), 1)
 
-    surface.blit(font.render("Top Spin", True, WHITE), (18, 14))
-    surface.blit(font_small.render("Solvers", True, GREY), (18, 60))
+    surface.blit(font.render("Top Spin", True, WHITE), (18, 12))
+    surface.blit(font_small.render("Heuristic:", True, GREY), (18, 42))
+    for i, btn in enumerate(heuristic_btns):
+        btn.draw(surface, font_small, active=HEURISTIC_KEYS[i] == active_heuristic)
+    surface.blit(font_small.render("affects Greedy · A* · W-A*", True, (70, 100, 120)), (18, 84))
+    surface.blit(font_small.render("Solvers", True, GREY), (18, 106))
 
     bfs_btn.draw(surface, font_small, algo_scroll)
     dfs_btn.draw(surface, font_small, algo_scroll)
@@ -217,6 +241,7 @@ def draw(
     wastar_btn.draw(surface, font_small, algo_scroll)
     dc_btn.draw(surface, font_small, algo_scroll)
     fast_btn.draw(surface, font_small, algo_scroll)
+    fastest_btn.draw(surface, font_small, algo_scroll)
     hint_btn.draw(surface, font_small, algo_scroll)
     new_btn.draw(surface, font_small, algo_scroll)
     reset_btn.draw(surface, font_small, algo_scroll)
@@ -281,7 +306,7 @@ def draw(
 
     hint = font_small.render("LEFT/RIGHT rotate    SPACE switch", True, GREY)
     surface.blit(hint, hint.get_rect(center=(BOARD_CX, WIN_H - 40)))
-        size_hint = font_small.render("1..2 = quick new size (10,20)", True, GREY)
+    size_hint = font_small.render("1..2 = quick new size (10,20)", True, GREY)
     surface.blit(size_hint, size_hint.get_rect(center=(BOARD_CX, WIN_H - 20)))
 
     if status_text:
@@ -291,6 +316,14 @@ def draw(
     if hint_text:
         hint_line = font_small.render(f"Hint: {hint_text}", True, TILE_SWITCH)
         surface.blit(hint_line, (LEFT_W + 10, 35))
+
+    if puzzle_solved:
+        overlay = pygame.Surface((BOARD_W, WIN_H), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 100))
+        surface.blit(overlay, (LEFT_W, 0))
+        font_big = pygame.font.SysFont("arial", 52, bold=True)
+        solved_txt = font_big.render("SOLVED!", True, (80, 255, 180))
+        surface.blit(solved_txt, solved_txt.get_rect(center=(BOARD_CX, BOARD_CY)))
 
     # Right log panel
     surface.blit(font.render("Log", True, WHITE), (LEFT_W + BOARD_W + 14, 10))

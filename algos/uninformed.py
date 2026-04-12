@@ -32,7 +32,6 @@ def bfs(
             return None
         node = frontier.popleft()
         for child in successors(node, puzzle):
-            # Pruning: skip trivial back-and-forth left/right moves.
             if _is_immediate_backtrack(node.action, child.action):
                 continue
             if child.state in visited:
@@ -44,7 +43,7 @@ def bfs(
                 return None
             frontier.append(child)
 
-    return None  # no solution
+    return None
 
 
 def dfs(

@@ -1,4 +1,7 @@
+import math
 from typing import Iterable
+
+from puzzle import SWITCH_SIZE
 
 
 def _reversed_goal(goal: tuple[int, ...]) -> tuple[int, ...]:
@@ -85,3 +88,44 @@ def combined_ratio(
 def combined_score(state: tuple[int, ...], goal: tuple[int, ...]) -> int:
     """Integer score used by A* priority queue."""
     return int(round(100 * combined_ratio(state, goal)))
+
+
+def h_gaps(state: tuple[int, ...], goal: tuple[int, ...]) -> int:
+    n = len(state)
+    b = min(_adjacency_gaps(state, n), _adjacency_gaps(state[::-1], n))
+    return math.ceil(b / (SWITCH_SIZE + 1))
+
+
+def h_missorted(state: tuple[int, ...], goal: tuple[int, ...]) -> int:
+    n = len(state)
+    rev_goal = _reversed_goal(goal)
+    best = n
+    for i in range(n):
+        rotated = state[i:] + state[:i]
+        m = min(
+            sum(1 for a, b in zip(rotated, goal) if a != b),
+            sum(1 for a, b in zip(rotated, rev_goal) if a != b),
+        )
+        if m < best:
+            best = m
+        if best == 0:
+            break
+    return math.ceil(best / SWITCH_SIZE)
+
+
+def h_inversions(state: tuple[int, ...], goal: tuple[int, ...]) -> int:
+    rank_fwd = {v: i for i, v in enumerate(goal)}
+    rank_rev = {v: i for i, v in enumerate(_reversed_goal(goal))}
+    inv_fwd = _inversion_count(rank_fwd[v] for v in state)
+    inv_rev = _inversion_count(rank_rev[v] for v in state)
+    dist = min(inv_fwd, inv_rev)
+    max_pairs = SWITCH_SIZE * (SWITCH_SIZE - 1) // 2
+    return math.ceil(dist / max_pairs)
+
+
+HEURISTICS: dict[str, callable] = {
+    "combined_score": combined_score,
+    "h_gaps":         h_gaps,
+    "h_missorted":    h_missorted,
+    "h_inversions":   h_inversions,
+}

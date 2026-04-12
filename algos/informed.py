@@ -1,9 +1,12 @@
 import heapq
 from itertools import count
 from time import perf_counter
+from typing import Callable
 
 from algos.base import SearchNode, reconstruct_path, successors
 from algos.heuristics import combined_score
+
+HeuristicFn = Callable[[tuple, tuple], int]
 
 
 def weighted_astar(
@@ -11,8 +14,10 @@ def weighted_astar(
     max_nodes: int = 250000,
     max_seconds: float = 3.5,
     heuristic_weight: float = 1.0,
+    heuristic_fn: HeuristicFn | None = None,
 ) -> list[str] | None:
     """Weighted A* with practical caps for interactive solving."""
+    h_fn = heuristic_fn or combined_score
     root = SearchNode(state=puzzle.initial_state, parent=None, action=None, cost=0)
 
     if puzzle.checkEnd(root.state):
@@ -22,7 +27,7 @@ def weighted_astar(
     open_heap: list[tuple[int, int, SearchNode]] = []
     best_g: dict[tuple[int, ...], int] = {root.state: 0}
 
-    h0 = combined_score(root.state, puzzle.goal)
+    h0 = h_fn(root.state, puzzle.goal)
     heapq.heappush(open_heap, (h0, next(tie), root))
     expanded = 0
     t0 = perf_counter()
@@ -48,7 +53,7 @@ def weighted_astar(
                 continue
 
             best_g[child.state] = g
-            h = combined_score(child.state, puzzle.goal)
+            h = h_fn(child.state, puzzle.goal)
             f = g + int(round(heuristic_weight * h))
             heapq.heappush(open_heap, (f, next(tie), child))
 
@@ -60,6 +65,7 @@ def astar(
     max_nodes: int = 250000,
     max_seconds: float = 3.5,
     heuristic_weight: float = 1.0,
+    heuristic_fn: HeuristicFn | None = None,
 ) -> list[str] | None:
     """A* wrapper (heuristic_weight=1.0 is classical A*)."""
     return weighted_astar(
@@ -67,6 +73,7 @@ def astar(
         max_nodes=max_nodes,
         max_seconds=max_seconds,
         heuristic_weight=heuristic_weight,
+        heuristic_fn=heuristic_fn,
     )
 
 
@@ -74,8 +81,10 @@ def greedy_best_first(
     puzzle,
     max_nodes: int = 250000,
     max_seconds: float = 3.5,
+    heuristic_fn: HeuristicFn | None = None,
 ) -> list[str] | None:
     """Greedy Best-First Search ordered only by heuristic value."""
+    h_fn = heuristic_fn or combined_score
     root = SearchNode(state=puzzle.initial_state, parent=None, action=None, cost=0)
 
     if puzzle.checkEnd(root.state):
@@ -85,7 +94,7 @@ def greedy_best_first(
     open_heap: list[tuple[int, int, SearchNode]] = []
     visited: set[tuple[int, ...]] = set()
 
-    h0 = combined_score(root.state, puzzle.goal)
+    h0 = h_fn(root.state, puzzle.goal)
     heapq.heappush(open_heap, (h0, next(tie), root))
     expanded = 0
     t0 = perf_counter()
@@ -108,7 +117,7 @@ def greedy_best_first(
         for child in successors(node, puzzle):
             if child.state in visited:
                 continue
-            h = combined_score(child.state, puzzle.goal)
+            h = h_fn(child.state, puzzle.goal)
             heapq.heappush(open_heap, (h, next(tie), child))
 
     return None
