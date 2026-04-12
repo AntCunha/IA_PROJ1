@@ -24,7 +24,7 @@ python game.py
 Run algorithm experiments and export results to text file:
 
 ```bash
-python benchmark.py --sizes 10,20,30 --trials 10 --algorithms all --out results/benchmark_results.txt
+python benchmark.py --sizes 10,20 --trials 10 --algorithms all --out results/benchmark_results.txt
 ```
 
 ## How To Use (GUI)
@@ -34,7 +34,7 @@ python benchmark.py --sizes 10,20,30 --trials 10 --algorithms all --out results/
 - `BFS`, `DFS`, `IDS`, `UCS`, `Greedy`, `A*`, `W-A*`, `D&C`, `Fastest`: PC solver options
 - `Hint`: asks PC for next move
 - `New Game`, `Reset`: game control
-- `Size -` / `Size +` or keys `1..3`: change board size (10, 20, 30)
+- `Size -` / `Size +` or keys `1..2`: change board size (10, 20)
 - Mouse wheel: scroll the algorithm panel to access all solver buttons
 
 ## Implemented Search Algorithms
@@ -66,7 +66,7 @@ The informed solvers combine:
 Because state growth is exponential:
 - BFS/DFS/IDS are limited to small instances (recommended `n <= 10`)
 - UCS is practical up to around `n <= 10`
-- Greedy/A*/Weighted A*/D&C can be tested on `n = 20` and up to `n = 30` with strict limits
+- Greedy/A*/Weighted A*/D&C can be tested on `n = 20` with strict limits
 
 This policy is enforced by default in the benchmark script.
 
@@ -75,7 +75,7 @@ This policy is enforced by default in the benchmark script.
 Run all algorithms with safe default limits:
 
 ```bash
-python benchmark.py --sizes 10,20,30 --trials 10 --algorithms all --out results/benchmark_results.txt
+python benchmark.py --sizes 10,20 --trials 10 --algorithms all --out results/benchmark_results.txt
 ```
 
 Run only uninformed methods on small size:
@@ -87,7 +87,7 @@ python benchmark.py --sizes 10 --trials 10 --algorithms bfs,dfs,ids,ucs --out re
 Run informed methods on larger sizes:
 
 ```bash
-python benchmark.py --sizes 20,30 --trials 10 --algorithms greedy,astar,wastar,dc --out results/informed_n20_n30.txt
+python benchmark.py --sizes 20 --trials 10 --algorithms greedy,astar,wastar,dc --out results/informed_n20.txt
 ```
 
 Disable automatic size skipping (not recommended):

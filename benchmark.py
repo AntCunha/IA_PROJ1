@@ -27,11 +27,11 @@ DEFAULT_SIZE_LIMITS = {
     "dfs": 10,
     "ids": 10,
     "ucs": 10,
-    "greedy": 30,
-    "astar": 30,
-    "wastar": 30,
-    "dc": 30,
-    "random": 30,
+    "greedy": 20,
+    "astar": 20,
+    "wastar": 20,
+    "dc": 20,
+    "random": 20,
 }
 
 
@@ -178,7 +178,7 @@ def choose_algorithms(raw: str) -> list[str]:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Benchmark search algorithms for Top Spin")
     parser.add_argument("--trials", type=int, default=8, help="Random trials per size (when not using --states-file)")
-    parser.add_argument("--sizes", type=str, default="10,20", help="Comma-separated sizes, e.g. 10,20,30")
+    parser.add_argument("--sizes", type=str, default="10,20", help="Comma-separated sizes, e.g. 10,20")
     parser.add_argument("--scramble", type=int, default=24, help="Scramble steps for random instances")
     parser.add_argument("--algorithms", type=str, default="all", help="all or comma-separated list")
     parser.add_argument("--states-file", type=str, default="", help="Text file with one state per line")

@@ -15,8 +15,8 @@ from algos.extra import divide_and_conquer
 
 DEFAULT_PUZZLE_SIZE = 20
 DEFAULT_SCRAMBLE_STEPS = 24
-PUZZLE_SIZE_OPTIONS = (10, 20, 30)
-RECOMMENDED_MAX_SIZE = 30
+PUZZLE_SIZE_OPTIONS = (10, 20)
+RECOMMENDED_MAX_SIZE = 20
 
 BFS_MAX_SIZE = 10
 DFS_MAX_SIZE = 10
@@ -49,7 +49,7 @@ def newPuzzle(n):
     scramble_steps = DEFAULT_SCRAMBLE_STEPS
     if n <= 10:
         scramble_steps = 12
-    elif n >= 30:
+    elif n >= 20:
         scramble_steps = 36
 
     p = puzzle.Puzzle(n, tuple(range(1, n+1)))
@@ -416,8 +416,8 @@ def main():
                         size_index = 2
                         selected_size = PUZZLE_SIZE_OPTIONS[size_index]
                         start_new_game(selected_size)
-                elif event.key in (pygame.K_4, pygame.K_KP4, pygame.K_5, pygame.K_KP5):
-                    # Size presets are intentionally capped at 10/20/30.
+                elif event.key in (pygame.K_3, pygame.K_KP3, pygame.K_4, pygame.K_KP4, pygame.K_5, pygame.K_KP5):
+                    # Size presets are intentionally capped at 10/20.
                     continue
 
             elif ui.bfs_btn.is_clicked(event, algo_scroll):

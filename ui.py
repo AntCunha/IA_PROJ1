@@ -281,7 +281,7 @@ def draw(
 
     hint = font_small.render("LEFT/RIGHT rotate    SPACE switch", True, GREY)
     surface.blit(hint, hint.get_rect(center=(BOARD_CX, WIN_H - 40)))
-    size_hint = font_small.render("1..5 = quick new size (10,20,30,40,50)", True, GREY)
+        size_hint = font_small.render("1..2 = quick new size (10,20)", True, GREY)
     surface.blit(size_hint, size_hint.get_rect(center=(BOARD_CX, WIN_H - 20)))
 
     if status_text:
